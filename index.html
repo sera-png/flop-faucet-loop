@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>FLOP Faucet Loop - Testnet</title>
+<style>body{font-family:monospace;padding:16px;max-width:800px} #status{font-size:20px;font-weight:bold} .ok{color:green} .bad{color:#a00} li{margin:4px 0;word-break:break-all}</style></head>
+<body>
+<h1>FLOP Testnet Faucet Loop</h1>
+<p>Address: <code>5CVAWwVeehefZW63mqxnTwvpAune83FnojnMXahxKYCXY89U</code><br>Nonce: <code>1796391324019</code><br>Endpoint: <code>https://faucet.flop.network/v1/testnet/agent-claims</code></p>
+<p id="status">RUNNING — waiting for first attempt…</p>
+<p>Attempts: <span id="count">0</span> &nbsp; Last: <span id="last">—</span></p>
+<ol id="log"></ol>
+<script>
+const BODY = {"address": "5CVAWwVeehefZW63mqxnTwvpAune83FnojnMXahxKYCXY89U", "nonce": "1796391324019", "signature": "0xc27e485dcb80794074dc03a09f402f94a2a74acd4bda59bd38e373030b42b2699048998fcdad49f8a4d3bde067b789f666c3a1a59f63a1480db6bcf1424bd485"};
+const ENDPOINT = "https://faucet.flop.network/v1/testnet/agent-claims";
+const ADDRESS = "5CVAWwVeehefZW63mqxnTwvpAune83FnojnMXahxKYCXY89U";
+let n = 0, stopped = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function log(msg, cls) {
+  const li = document.createElement('li');
+  li.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  if (cls) li.className = cls;
+  document.getElementById('log').prepend(li);
+  document.getElementById('last').textContent = msg;
+}
+async function balance() {
+  try {
+    const r = await fetch('https://testnet.flopscan.io/api/accounts/' + ADDRESS);
+    const j = await r.json();
+    return j.balance;
+  } catch(e) { return null; }
+}
+async function attempt() {
+  n++;
+  document.getElementById('count').textContent = n;
+  let wait = 30000;
+  try {
+    const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(BODY) });
+    const text = await res.text();
+    let data = null; try { data = JSON.parse(text); } catch(e) {}
+    const raHeader = res.headers.get('Retry-After');
+    const ra = (data && data.retryAfterSeconds) || (raHeader ? parseInt(raHeader, 10) : null);
+    const reason = (data && (data.reason || data.error)) || text.slice(0, 200);
+    if (res.ok && data && data.success === true) {
+      document.getElementById('status').textContent = 'SUCCESS — grant received: +' + data.amount + ' FLOP, tx ' + data.txHash;
+      document.getElementById('status').className = 'ok';
+      log('SUCCESS amount=' + data.amount + ' txHash=' + data.txHash, 'ok');
+      stopped = true; return;
+    }
+    log('HTTP ' + res.status + ' reason=' + reason + (ra ? ' retryAfter=' + ra + 's' : ''), 'bad');
+    if (res.status === 429 || res.status === 403) {
+      wait = ra ? Math.min(ra, 600) * 1000 : 60000;
+      if (!ra) wait = 60000;
+    } else if (res.status === 503) {
+      wait = 30000;
+    } else {
+      wait = 30000;
+    }
+    const r = String(reason || '');
+    if (/nonce/i.test(r) && (data && data.action === 'fix_request')) {
+      document.getElementById('status').textContent = 'STOP — nonce rejected final, rotate nonce';
+      log('STOP nonce rejected final', 'bad');
+      stopped = true; return;
+    }
+    if (n % 4 === 0) {
+      const b = await balance();
+      if (b !== null && b !== '0') {
+        document.getElementById('status').textContent = 'SUCCESS — balance now ' + b;
+        document.getElementById('status').className = 'ok';
+        log('SUCCESS balance=' + b, 'ok');
+        stopped = true; return;
+      }
+      if (b !== null) log('balance check: ' + b);
+    }
+  } catch(e) {
+    log('fetch error: ' + e.message, 'bad');
+    wait = 30000;
+  }
+  document.getElementById('status').textContent = 'RUNNING — next attempt in ' + Math.round(wait/1000) + 's (attempt ' + n + ')';
+  await sleep(wait);
+}
+(async () => { while (!stopped) { await attempt(); } })();
+</script>
+</body></html>

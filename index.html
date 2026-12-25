@@ -6,10 +6,10 @@
 <p>Address: <code>5CVAWwVeehefZW63mqxnTwvpAune83FnojnMXahxKYCXY89U</code><br>Nonce: <code>1797933881231</code><br>Lane: <code id="lane">?</code><br>Endpoint: <code>https://faucet.flop.network/v1/testnet/agent-claims</code></p>
 <p id="status">RUNNING - waiting for first attempt</p>
 <p>Attempts: <span id="count">0</span> &nbsp; Last: <span id="last">-</span></p>
-<p><small>Fire-and-forget simple text/plain POST every 30s, max 60 attempts per round. Response unreadable (CORS); grant verified on-chain by the gate, not this page. Same nonce/body as VM lane; faucet dedupes per nonce.</small></p>
+<p><small>Fire-and-forget async:true text/plain POST every 30s, max 60 attempts per round. Response unreadable (CORS); grant verified on-chain by the gate, not this page. Same nonce/body as VM lane; faucet dedupes per nonce.</small></p>
 <ol id="log"></ol>
 <script>
-const BODY = {"address": "5CVAWwVeehefZW63mqxnTwvpAune83FnojnMXahxKYCXY89U", "nonce": "1797933881231", "signature": "0x4c9d8ae0f566db25b09df49614786f349d894d58baca87ba92e8d8c8f27a7458113b3b7fe2f0c7d254d22457270d18a1a5241eee9de9dda1337a91a87b825682"};
+const BODY = {"address": "5CVAWwVeehefZW63mqxnTwvpAune83FnojnMXahxKYCXY89U", "nonce": "1797933881231", "signature": "0x4c9d8ae0f566db25b09df49614786f349d894d58baca87ba92e8d8c8f27a7458113b3b7fe2f0c7d254d22457270d18a1a5241eee9de9dda1337a91a87b825682", "async": true};
 const ENDPOINT = "https://faucet.flop.network/v1/testnet/agent-claims";
 const lane = new URLSearchParams(location.search).get('lane') || 'browser';
 document.getElementById('lane').textContent = lane;
